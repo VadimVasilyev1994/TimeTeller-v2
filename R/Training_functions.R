@@ -215,9 +215,11 @@ get_projections <- function(object, num_PC) {
   return(object)
 }
 
-get_mvn_original_data <- function(object, cov_estimate = 'normal', alpha_par = 0.7) {
+get_mvn_original_data <- function(object, cov_estimate = 'normal', alpha_par = 0.7, smooth_harmonics = 3, smooth_bandwidth = 3, period = 24) {
+  if (!cov_estimate %in% c('normal', 'robust', 'smooth')) {stop("cov_estimate must be one of 'normal', 'robust' or 'smooth'")}
   if (cov_estimate == 'normal') {cat('Using standard Covariance and Location estimation\n')}
   if (cov_estimate == 'robust') {cat('Using Robust Covariance and Location Estimation (Fast MCD)\n')}
+  if (cov_estimate == 'smooth') {cat('Using smooth estimation: harmonic mean curve and kernel-smoothed covariance\n')}
   object[['Projections']][['Cov_Method']] <- cov_estimate
   num_PC <- object[['PC_Num']]
   projection_list <- object[['Projections']][['All_Projections']]
@@ -237,6 +239,39 @@ get_mvn_original_data <- function(object, cov_estimate = 'normal', alpha_par = 0
       data.mvnorm <- lapply(data.split, function(x) rrcov::CovMcd(as.matrix(x), alpha = alpha_par, nsamp = 'deterministic'))
       mat <- purrr::map(data.mvnorm, extract_elements_func_robust)
       mat_final <- base::matrix(unlist(mat), nrow = num_PC + num_PC^2)
+      likeli_array_original[,,i] <- mat_final
+    }
+    if (cov_estimate == 'smooth') {
+      # ------------------------------------------------------------------
+      # Smooth moments: every sample informs every time point, so a sparsely
+      # sampled time point no longer gets an artificially tight Gaussian.
+      #
+      #   mean:       each coordinate regressed on harmonics of time, using
+      #               all samples (a continuous, periodic mean curve)
+      #   covariance: kernel-weighted average of the residual outer products,
+      #               Gaussian weights in circular time distance. A weighted
+      #               average of PSD matrices is PSD.
+      #
+      # The moments are returned at the training time points, so every
+      # cov_path that follows ('spline', 'matlog', ...) works unchanged.
+      # Intended for many, unevenly populated time points (several studies
+      # pooled). For one study at 4-6 time points 'normal' does better.
+      # ------------------------------------------------------------------
+      proj <- as.matrix(curr_projection[, 1:num_PC])
+      sample_times <- curr_projection$sample_times
+      times <- sort(unique(sample_times))
+      if (2 * smooth_harmonics + 1 > length(times)) {
+        stop("smooth_harmonics = ", smooth_harmonics, " requires at least ", 2 * smooth_harmonics + 1,
+             " time points, but only ", length(times), " are available. Lower smooth_harmonics or use cov_estimate = 'normal'.")
+      }
+      design <- harmonic_design(sample_times, period = period, n_harm = smooth_harmonics)
+      beta <- qr.coef(qr(design), proj)
+      resid <- proj - design %*% beta
+      mean_at_times <- harmonic_design(times, period = period, n_harm = smooth_harmonics) %*% beta
+      mat_final <- sapply(seq_along(times), function(k) {
+        w <- exp(-0.5 * (circular_difference(sample_times, times[k]) / smooth_bandwidth)^2)
+        c(unname(mean_at_times[k, ]), as.vector(crossprod(resid * w, resid) / sum(w)))
+      })
       likeli_array_original[,,i] <- mat_final
     }
   }
