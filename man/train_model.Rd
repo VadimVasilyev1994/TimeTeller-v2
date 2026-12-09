@@ -28,6 +28,9 @@ train_model(
   num_interp_points = 144,
   interp_method = "perpchip",
   cov_path = "spline",
+  matlog_fit = "harmonic",
+  matlog_harmonics = 1,
+  period = 24,
   minpeakheight = -Inf,
   minpeakdistance = 1,
   nups = 1,
@@ -82,7 +85,13 @@ train_model(
 
 \item{interp_method}{method used for spline interpolation. Must be one of the \code{'perpchip'} (which uses an adapted periodic version of \code{pchip} from \code{pracma} package) or \code{'standard'} (which uses periodic version of standard \code{spline} function from \code{splines} package).}
 
-\item{cov_path}{method for covariance matrix interpolation. Must be one of the \code{'spline'} (in which case covariance matrix will be interpolated element-wise using \code{interp_method} selection) or \code{'fisherrao'} (in which case the geodesics based on the Fisher–Rao metric for Gaussian distributions will be used).}
+\item{cov_path}{method for covariance matrix interpolation. Must be one of the \code{'spline'} (in which case covariance matrix will be interpolated element-wise using \code{interp_method} selection) or \code{'fisherrao'} (in which case the geodesics based on the Fisher–Rao metric for Gaussian distributions will be used), \code{'wasserstein'} (in which case the Bures-Wasserstein geodesic will be used) or \code{'matlog'} (in which case the covariance path is built in the space of matrix logarithms, which guarantees positive-definiteness at every interpolation point).}
+
+\item{matlog_fit}{only used when \code{cov_path = 'matlog'}. If \code{'harmonic'} (default), the log-covariance entries are fitted by periodic harmonic regression across the training time points, which smooths the sampling noise in the per-timepoint covariance estimates. If \code{'interp'}, they are interpolated through the time points using \code{interp_method}.}
+
+\item{matlog_harmonics}{only used when \code{cov_path = 'matlog'} and \code{matlog_fit = 'harmonic'}. Number of harmonics in the periodic regression. Uses \code{2 * matlog_harmonics + 1} parameters per covariance entry, so at least that many time points are required. Default is 1}
+
+\item{period}{period in hours assumed for the harmonic regression when \code{cov_path = 'matlog'}. Default is 24}
 
 \item{minpeakheight}{this is used internally with \code{pracma} package to locate peaks. No reason to change, however included for future testing / development. Please consult \code{?pracma::findpeaks}, if needed, for further information}
 

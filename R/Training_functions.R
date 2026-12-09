@@ -245,7 +245,8 @@ get_mvn_original_data <- function(object, cov_estimate = 'normal', alpha_par = 0
   return(object)
 }
 
-get_mvn_interpolated <- function(object, num_interp_points = 144, interp_method = 'perpchip', cov_path = 'spline') {
+get_mvn_interpolated <- function(object, num_interp_points = 144, interp_method = 'perpchip', cov_path = 'spline',
+                                matlog_fit = 'harmonic', matlog_harmonics = 1, period = 24) {
   likelihood_array <- object[['Projections']][['Fitted_MVN_Original']]
   numPC <- object[['PC_Num']]
   dims_array <- dim(likelihood_array)
@@ -408,6 +409,92 @@ get_mvn_interpolated <- function(object, num_interp_points = 144, interp_method 
 
     dimnames(interpolated_array) <- list(dimnames(likelihood_array)[[1]], dimnames(interpolated_array)[[2]], dimnames(likelihood_array)[[3]])
     object[['Projections']][['Fitted_MVN_Interpolated']] <- interpolated_array
+    return(object)
+  }
+  if (cov_path == 'matlog') {
+    # ------------------------------------------------------------------
+    # Log-Euclidean covariance path (Arsigny et al. 2006).
+    #
+    # Each knot covariance is mapped to the unconstrained space of symmetric
+    # matrices by the matrix logarithm, a smooth periodic curve is fitted
+    # (matlog_fit = 'harmonic') or interpolated (matlog_fit = 'interp')
+    # entry-wise in that space, and the matrix exponential maps back.
+    # exp() of any symmetric matrix is positive definite, so PD holds at
+    # every interpolation point by construction -- with no base point and no
+    # dependence on how far apart the knots are.
+    #
+    # 'harmonic' regresses the log-covariance entries on cos/sin terms of
+    # period `period`, so the path is exactly periodic, C-infinity, and
+    # shrinks the sampling noise in the per-timepoint covariance estimates
+    # instead of interpolating through it. With H harmonics it uses 2H+1
+    # parameters per entry and needs at least that many time points.
+    #
+    # Means are interpolated exactly as in the 'spline' path.
+    # ------------------------------------------------------------------
+    if (!matlog_fit %in% c('harmonic', 'interp')) {
+      stop("matlog_fit must be one of 'harmonic' or 'interp'")
+    }
+    n_times <- length(times)
+    if (matlog_fit == 'harmonic' && (2 * matlog_harmonics + 1) > n_times) {
+      stop("matlog_harmonics = ", matlog_harmonics, " requires at least ",
+           2 * matlog_harmonics + 1, " time points, but only ", n_times, " are available.")
+    }
+    cov_idx    <- (numPC + 1):(numPC + numPC^2)
+    grid_times <- seq(min(times_periodic), max(times_periodic), length.out = num_interp_points)
+    ut         <- upper.tri(matrix(0, numPC, numPC), diag = TRUE)
+
+    for (j in 1:dims_array[3]) {
+
+      # --- means: identical to the 'spline' path ---
+      for (i in 1:numPC) {
+        ts_to_interpolate <- likelihood_array[i, , j]
+        ts_to_interpolate_periodic <- c(ts_to_interpolate, ts_to_interpolate[1])
+        if (interp_method == 'perpchip') {
+          interpolated_array[i, , j] <- perpchip(times_periodic, ts_to_interpolate_periodic, grid_times)
+        }
+        if (interp_method == 'standard') {
+          interpolated_array[i, , j] <- stats::spline(times_periodic, ts_to_interpolate_periodic,
+                                                      n = num_interp_points, method = "periodic")$y
+        }
+      }
+
+      # --- covariances: log -> smooth -> exp ---
+      # L holds the unique (upper-triangular) entries of log(K_i), one column per time point
+      L <- matrix(NA_real_, nrow = sum(ut), ncol = n_times)
+      for (i in 1:n_times) {
+        L[, i] <- spd_logm(matrix(likelihood_array[cov_idx, i, j], nrow = numPC))[ut]
+      }
+
+      if (matlog_fit == 'harmonic') {
+        B  <- qr.solve(harmonic_design(times, period = period, n_harm = matlog_harmonics), t(L))
+        Lg <- harmonic_design(grid_times, period = period, n_harm = matlog_harmonics) %*% B
+      } else {
+        Lg <- matrix(NA_real_, nrow = num_interp_points, ncol = nrow(L))
+        for (e in 1:nrow(L)) {
+          entry_periodic <- c(L[e, ], L[e, 1])
+          if (interp_method == 'perpchip') {
+            Lg[, e] <- perpchip(times_periodic, entry_periodic, grid_times)
+          }
+          if (interp_method == 'standard') {
+            Lg[, e] <- stats::spline(times_periodic, entry_periodic,
+                                     n = num_interp_points, method = "periodic")$y
+          }
+        }
+      }
+
+      for (g in 1:num_interp_points) {
+        S <- matrix(0, numPC, numPC)
+        S[ut] <- Lg[g, ]
+        S[lower.tri(S)] <- t(S)[lower.tri(S)]
+        interpolated_array[cov_idx, g, j] <- as.vector(sym_expm(S))
+      }
+    }
+
+    dimnames(interpolated_array) <- list(dimnames(likelihood_array)[[1]],
+                                         paste0('Time_', round(grid_times, 2)),
+                                         dimnames(likelihood_array)[[3]])
+    object[['Projections']][['Fitted_MVN_Interpolated']] <- interpolated_array
+    object[['Projections']][['Cov_Path']] <- paste0('matlog_', matlog_fit)
     return(object)
   }
 }

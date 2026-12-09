@@ -31,64 +31,80 @@ import(stats)
 import(utils)
 importFrom(Matrix,nearPD)
 importFrom(Rfast,mvnorm.mle)
-importFrom(circular,circular)
-importFrom(circular,mean.circular)
-importFrom(circular,meandeviation)
-importFrom(circular,rayleigh.test)
-importFrom(cosinor2,correct.acrophase)
-importFrom(cosinor2,cosinor.PR)
-importFrom(cosinor2,cosinor.detect)
-importFrom(cosinor2,population.cosinor.lm)
+importFrom(circular,
+  circular,
+  mean.circular,
+  meandeviation,
+  rayleigh.test
+)
+importFrom(cosinor2,
+  correct.acrophase,
+  cosinor.PR,
+  cosinor.detect,
+  population.cosinor.lm
+)
 importFrom(doParallel,registerDoParallel)
-importFrom(dplyr,across)
-importFrom(dplyr,all_of)
-importFrom(dplyr,arrange)
-importFrom(dplyr,between)
-importFrom(dplyr,c_across)
-importFrom(dplyr,contains)
-importFrom(dplyr,desc)
-importFrom(dplyr,ends_with)
-importFrom(dplyr,everything)
-importFrom(dplyr,filter)
-importFrom(dplyr,group_by)
-importFrom(dplyr,if_else)
-importFrom(dplyr,matches)
-importFrom(dplyr,mutate)
-importFrom(dplyr,mutate_all)
-importFrom(dplyr,mutate_at)
-importFrom(dplyr,n_distinct)
-importFrom(dplyr,pull)
-importFrom(dplyr,rename)
-importFrom(dplyr,rename_at)
-importFrom(dplyr,rename_with)
-importFrom(dplyr,row_number)
-importFrom(dplyr,rows_delete)
-importFrom(dplyr,rows_insert)
-importFrom(dplyr,rowwise)
-importFrom(dplyr,select)
-importFrom(dplyr,starts_with)
-importFrom(dplyr,summarise)
-importFrom(dplyr,summarise_all)
-importFrom(dplyr,ungroup)
-importFrom(dplyr,vars)
-importFrom(dplyr,where)
-importFrom(expm,expm)
-importFrom(expm,logm)
-importFrom(foreach,"%do%")
-importFrom(foreach,"%dopar%")
-importFrom(foreach,foreach)
+importFrom(dplyr,
+  across,
+  all_of,
+  arrange,
+  between,
+  c_across,
+  contains,
+  desc,
+  ends_with,
+  everything,
+  filter,
+  group_by,
+  if_else,
+  matches,
+  mutate,
+  mutate_all,
+  mutate_at,
+  n_distinct,
+  pull,
+  rename,
+  rename_at,
+  rename_with,
+  row_number,
+  rows_delete,
+  rows_insert,
+  rowwise,
+  select,
+  starts_with,
+  summarise,
+  summarise_all,
+  ungroup,
+  vars,
+  where
+)
+importFrom(expm,
+  expm,
+  logm
+)
+importFrom(foreach,
+  "%do%",
+  "%dopar%",
+  foreach
+)
 importFrom(magrittr,"%>%")
 importFrom(mvtnorm,dmvnorm)
-importFrom(parallel,makeCluster)
-importFrom(parallel,stopCluster)
+importFrom(parallel,
+  makeCluster,
+  stopCluster
+)
 importFrom(pracma,findpeaks)
-importFrom(purrr,as_mapper)
-importFrom(purrr,list_c)
-importFrom(purrr,list_rbind)
-importFrom(purrr,map)
-importFrom(purrr,map_dbl)
+importFrom(purrr,
+  as_mapper,
+  list_c,
+  list_rbind,
+  map,
+  map_dbl
+)
 importFrom(splines,periodicSpline)
-importFrom(tidyr,pivot_longer)
-importFrom(tidyr,pivot_wider)
-importFrom(tidyr,replace_na)
-importFrom(tidyr,unite)
+importFrom(tidyr,
+  pivot_longer,
+  pivot_wider,
+  replace_na,
+  unite
+)

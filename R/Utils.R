@@ -222,3 +222,42 @@ normalize_per_sample <- function(data_matrix) {
   colnames(normalized) <- colnames(data_matrix)
   as.data.frame(normalized)
 }
+
+## ---------------------------------------------------------------------------
+## SPD helpers for the log-Euclidean ('matlog') covariance path
+## ---------------------------------------------------------------------------
+
+# Matrix logarithm of a symmetric positive-definite matrix.
+# Uses the symmetric eigendecomposition: log(V D V') = V log(D) V'.
+# Eigenvalues are floored at `tol` so that a numerically singular covariance
+# produces a large-but-finite log rather than -Inf.
+spd_logm <- function(S, tol = NULL) {
+  S <- (S + t(S)) / 2
+  e <- eigen(S, symmetric = TRUE)
+  if (is.null(tol)) tol <- .Machine$double.eps * max(abs(e$values)) * length(e$values)
+  if (min(e$values) <= tol) {
+    warning("Covariance matrix has an eigenvalue <= ", signif(tol, 3),
+            "; flooring it before taking the matrix logarithm.", call. = FALSE)
+  }
+  e$vectors %*% (log(pmax(e$values, tol)) * t(e$vectors))
+}
+
+# Matrix exponential of a symmetric matrix. The result is always symmetric
+# positive-definite, since its eigenvalues are exp() of real numbers.
+sym_expm <- function(S) {
+  S <- (S + t(S)) / 2
+  e <- eigen(S, symmetric = TRUE)
+  e$vectors %*% (exp(e$values) * t(e$vectors))
+}
+
+# Design matrix for periodic harmonic regression on times `t`.
+# Columns: intercept, then cos/sin pairs for harmonics 1..n_harm.
+harmonic_design <- function(t, period = 24, n_harm = 1) {
+  X <- matrix(1, nrow = length(t), ncol = 1)
+  for (h in seq_len(n_harm)) {
+    X <- cbind(X, cos(2 * pi * h * t / period), sin(2 * pi * h * t / period))
+  }
+  colnames(X) <- c('intercept', as.vector(rbind(paste0('cos', seq_len(n_harm)),
+                                                paste0('sin', seq_len(n_harm)))))
+  X
+}

@@ -19,4 +19,9 @@ Useful links:
 \author{
 \strong{Maintainer}: Vadim Vasilyev \email{vadim.vasilyev@warwick.ac.uk}
 
+Authors:
+\itemize{
+  \item Vadim Vasilyev \email{vadim.vasilyev@warwick.ac.uk}
+}
+
 }

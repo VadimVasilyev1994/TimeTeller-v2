@@ -24,7 +24,10 @@
 #' @param alpha_par this is following \code{rrcov} package (in case \code{'robust'} was chosen above) and is the parameter controlling the size of the subsets over which the determinant will be minimized. Allowed values are between 0.5 and 1
 #' @param num_interp_points number of interpolation points to use for the mean spline and covariance matrices. Default is 144 and this corresponds to 24 * 60 / 144 = 10 minutes
 #' @param interp_method method used for spline interpolation. Must be one of the \code{'perpchip'} (which uses an adapted periodic version of \code{pchip} from \code{pracma} package) or \code{'standard'} (which uses periodic version of standard \code{spline} function from \code{splines} package).
-#' @param cov_path method for covariance matrix interpolation. Must be one of the \code{'spline'} (in which case covariance matrix will be interpolated element-wise using \code{interp_method} selection) or \code{'fisherrao'} (in which case the geodesics based on the Fisher–Rao metric for Gaussian distributions will be used).
+#' @param cov_path method for covariance matrix interpolation. Must be one of the \code{'spline'} (in which case covariance matrix will be interpolated element-wise using \code{interp_method} selection) or \code{'fisherrao'} (in which case the geodesics based on the Fisher–Rao metric for Gaussian distributions will be used), \code{'wasserstein'} (in which case the Bures-Wasserstein geodesic will be used) or \code{'matlog'} (in which case the covariance path is built in the space of matrix logarithms, which guarantees positive-definiteness at every interpolation point).
+#' @param matlog_fit only used when \code{cov_path = 'matlog'}. If \code{'harmonic'} (default), the log-covariance entries are fitted by periodic harmonic regression across the training time points, which smooths the sampling noise in the per-timepoint covariance estimates. If \code{'interp'}, they are interpolated through the time points using \code{interp_method}.
+#' @param matlog_harmonics only used when \code{cov_path = 'matlog'} and \code{matlog_fit = 'harmonic'}. Number of harmonics in the periodic regression. Uses \code{2 * matlog_harmonics + 1} parameters per covariance entry, so at least that many time points are required. Default is 1
+#' @param period period in hours assumed for the harmonic regression when \code{cov_path = 'matlog'}. Default is 24
 #' @param minpeakheight this is used internally with \code{pracma} package to locate peaks. No reason to change, however included for future testing / development. Please consult \code{?pracma::findpeaks}, if needed, for further information
 #' @param minpeakdistance this is used internally with \code{pracma} package to locate peaks. No reason to change, however included for future testing / development
 #' @param nups this is used internally with \code{pracma} package to locate peaks. No reason to change, however included for future testing / development
@@ -77,6 +80,7 @@ train_model <- function(exp_matrix, genes, group_1, group_2, group_3, time, repl
                         treat_independently = TRUE, combine_for_norm = FALSE, parallel_comp = FALSE, cores = 4,
                         method = 'intergene', grouping_vars = c('Group'), num_PC = 3, log_thresh, epsilon = 0.4, eta = 0.35,
                         cov_estimate = 'normal', alpha_par = 0.75, num_interp_points = 144, interp_method = 'perpchip', cov_path = 'spline',
+                        matlog_fit = 'harmonic', matlog_harmonics = 1, period = 24,
                         minpeakheight = -Inf, minpeakdistance = 1, nups = 1, ndowns = 0, threshold = 0, npeaks = 2,
                         diagnose_pd = FALSE) {
   if(parallel_comp) {
@@ -95,7 +99,8 @@ train_model <- function(exp_matrix, genes, group_1, group_2, group_3, time, repl
   message('Calculating projections and interpolating densities...')
   object <- get_projections(object, num_PC = num_PC)
   object <- get_mvn_original_data(object, cov_estimate = cov_estimate, alpha_par = alpha_par)
-  object <- get_mvn_interpolated(object, num_interp_points = num_interp_points, interp_method = interp_method, cov_path = cov_path)
+  object <- get_mvn_interpolated(object, num_interp_points = num_interp_points, interp_method = interp_method, cov_path = cov_path,
+                                 matlog_fit = matlog_fit, matlog_harmonics = matlog_harmonics, period = period)
   message('Calculating likelihoods...')
   if(parallel_comp) {
     object <- calc_train_likelis_dev_test(object)
@@ -150,7 +155,10 @@ train_model <- function(exp_matrix, genes, group_1, group_2, group_3, time, repl
 #' @param alpha_par this is following \code{rrcov} package (in case \code{'robust'} was chosen above) and is the parameter controlling the size of the subsets over which the determinant will be minimized. Allowed values are between 0.5 and 1
 #' @param num_interp_points number of interpolation points to use for the mean spline and covariance matrices. Default is 144 and this corresponds to 24 * 60 / 144 = 10 minutes
 #' @param interp_method method used for spline interpolation. Must be one of the \code{'perpchip'} (which uses an adapted periodic version of \code{pchip} from \code{pracma} package) or \code{'standard'} (which uses periodic version of standard \code{spline} function from \code{splines} package).
-#' @param cov_path method for covariance matrix interpolation. Must be one of the \code{'spline'} (in which case covariance matrix will be interpolated element-wise using \code{interp_method} selection) or \code{'fisherrao'} (in which case the geodesics based on the Fisher–Rao metric for Gaussian distributions will be used).
+#' @param cov_path method for covariance matrix interpolation. Must be one of the \code{'spline'} (in which case covariance matrix will be interpolated element-wise using \code{interp_method} selection) or \code{'fisherrao'} (in which case the geodesics based on the Fisher–Rao metric for Gaussian distributions will be used), \code{'wasserstein'} (in which case the Bures-Wasserstein geodesic will be used) or \code{'matlog'} (in which case the covariance path is built in the space of matrix logarithms, which guarantees positive-definiteness at every interpolation point).
+#' @param matlog_fit only used when \code{cov_path = 'matlog'}. If \code{'harmonic'} (default), the log-covariance entries are fitted by periodic harmonic regression across the training time points, which smooths the sampling noise in the per-timepoint covariance estimates. If \code{'interp'}, they are interpolated through the time points using \code{interp_method}.
+#' @param matlog_harmonics only used when \code{cov_path = 'matlog'} and \code{matlog_fit = 'harmonic'}. Number of harmonics in the periodic regression. Uses \code{2 * matlog_harmonics + 1} parameters per covariance entry, so at least that many time points are required. Default is 1
+#' @param period period in hours assumed for the harmonic regression when \code{cov_path = 'matlog'}. Default is 24
 #' @param minpeakheight this is used internally with \code{pracma} package to locate peaks. No reason to change, however included for future testing / development. Please consult \code{?pracma::findpeaks}, if needed, for further information
 #' @param minpeakdistance this is used internally with \code{pracma} package to locate peaks. No reason to change, however included for future testing / development
 #' @param nups this is used internally with \code{pracma} package to locate peaks. No reason to change, however included for future testing / development
@@ -175,6 +183,7 @@ train_cv <- function(group_to_leave_out = 'group_1', genes, exp_matrix, test_gro
                      treat_independently = TRUE, combine_for_norm = FALSE, parallel_comp = FALSE, cores = 4,
                      method = 'intergene', grouping_vars = c('Group'), num_PC = 3, log_thresh, epsilon = 0.4, eta = 0.35,
                      cov_estimate = 'normal', alpha_par = 0.75, num_interp_points = 144, interp_method = 'perpchip', cov_path = 'spline',
+                     matlog_fit = 'harmonic', matlog_harmonics = 1, period = 24,
                      minpeakheight = -Inf, minpeakdistance = 1, nups = 1, ndowns = 0, threshold = 0, npeaks = 2) {
   if (missing(group_2)) {group_2 <- as.character(rep(NA, length(group_1)))}
   if (missing(group_3)) {group_3 <- as.character(rep(NA, length(group_1)))}
@@ -198,6 +207,7 @@ train_cv <- function(group_to_leave_out = 'group_1', genes, exp_matrix, test_gro
                                                         treat_independently = treat_independently, combine_for_norm = combine_for_norm, parallel_comp = parallel_comp, cores = cores,
                                                         method = method, grouping_vars = grouping_vars, num_PC = num_PC, log_thresh = log_thresh, epsilon = epsilon, eta = eta,
                                                         cov_estimate = cov_estimate, alpha_par = alpha_par, num_interp_points = num_interp_points, interp_method = interp_method, cov_path = cov_path,
+                                                        matlog_fit = matlog_fit, matlog_harmonics = matlog_harmonics, period = period,
                                                         minpeakheight = minpeakheight, minpeakdistance = minpeakdistance, nups = nups, ndowns = ndowns, threshold = threshold, npeaks = npeaks)))
 
     ind_test <- which(group_cv %in% groupcv[i])

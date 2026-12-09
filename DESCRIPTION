@@ -9,7 +9,6 @@ Description: Machine learning tool that analyses the local circadian clock as a 
 License: GPL (>= 3)
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.3
 Depends: 
     R (>= 4.2.0)
 LazyData: true
@@ -47,3 +46,4 @@ Config/testthat/edition: 3
 VignetteBuilder: knitr
 URL: https://github.com/VadimVasilyev1994/TimeTeller-v2
 BugReports: https://github.com/VadimVasilyev1994/TimeTeller-v2/issues
+Config/roxygen2/version: 8.1.0
